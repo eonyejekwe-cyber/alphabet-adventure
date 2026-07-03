@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alphabet Adventures Interactive Slides</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;700&family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background: linear-gradient(135deg, #fef08a 0%, #dbeafe 50%, #fbcfe8 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow-x: hidden;
+        }
+
+        /* 16:9 Responsive Slide Deck Wrapper */
+        .slide-deck-container {
+            width: 100%;
+            max-width: 1000px;
+            aspect-ratio: 16/9;
+            position: relative;
+            margin: auto;
+            perspective: 1200px;
+        }
+
+        @media (max-width: 768px) {
+            .slide-deck-container {
+                aspect-ratio: auto;
+                min-height: 520px;
+            }
+        }
+
+        .slide-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 28px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+            display: none; /* Controlled via JS states */
+            flex-direction: column;
+            padding: 1.5rem;
+            overflow: hidden;
+            border: 8px solid #ffffff;
+            background-image: 
+                radial-gradient(circle at 5% 5%, rgba(254, 240, 138, 0.5) 0%, transparent 25%),
+                radial-gradient(circle at 95% 95%, rgba(191, 219, 254, 0.5) 0%, transparent 25%),
+                radial-gradient(circle at 90% 10%, rgba(251, 207, 232, 0.5) 0%, transparent 20%);
+        }
+
+        .slide-container.active {
+            display: flex;
+            animation: slideBounceIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes slideBounceIn {
+            0% { transform: translateY(40px) scale(0.95); opacity: 0; }
+            70% { transform: translateY(-5px) scale(1.01); opacity: 0.9; }
+            100% { transform: translateY(0) scale(1); opacity: 1; }
+        }
+
+        /* Click/Touch Selection Indicators for Kids */
+        .draggable-item {
+            cursor: grab;
+            user-select: none;
+            touch-action: none;
+            transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+        }
+        .draggable-item:active {
+            cursor: grabbing;
+        }
+        .draggable-item.selected-for-drop {
+            border-color: #3b82f6 !important;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.4);
+            animation: bounceSlow 1.5s infinite;
+        }
+
+        @keyframes bounceSlow {
+            0%, 100% { transform: translateY(0) scale(1.05); }
+            50% { transform: translateY(-6px) scale(1.05); }
+        }
+
+        .drop-zone {
+            transition: background-color 0.2s, border-color 0.2s, transform 0.2s;
+        }
+        .drop-zone.hovered {
+            background-color: rgba(219, 234, 254, 0.8) !important;
+            border-color: #2563eb !important;
+            transform: scale(1.03);
+        }
+        .drop-zone.highlighted-target {
+            animation: pulseBlueBorder 1.5s infinite;
+        }
+
+        @keyframes pulseBlueBorder {
+            0%, 100% { border-color: rgba(59, 130, 246, 0.4); }
+            50% { border-color: rgba(59, 130, 246, 1); }
+        }
+
+        /* Text to Speech active highlighted line */
+        .speech-highlight {
+            background-color: #fef08a;
+            color: #1e3a8a;
+            border-radius: 6px;
+            padding: 0 4px;
+            transition: background-color 0.3s ease;
+        }
+
+        /* Shaking animation on wrong drops */
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+
+        #confetti-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Speech status visual feedback indicator */
+        .voice-active-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #10b981;
+            display: inline-block;
+            animation: ping 1s cubic-bezier(0, 0, 0.2, 1) infinite;
+        }
+    </style>
+</head>
+<body class="p-3 md:p-6">
+
+    <!-- Sound and TTS Assist Panel Header -->
+    <header class="w-full max-w-5xl mx-auto mb-3 bg-white/95 backdrop-blur-md rounded-2xl p-3 md:p-4 shadow-md flex flex-wrap justify-between items-center gap-3 border border-white">
+        <div class="flex items-center gap-3">
+            <div class="bg-amber-400 text-amber-950 w-11 h-11 rounded-2xl flex items-center justify-center font-bold text-2xl shadow-md rotate-[-3deg]">
+                ✨
+            </div>
+            <div>
+                <h1 class="text-xl md:text-2xl font-bold text-blue-900" style="font-family: 'Comfortaa';">Alphabet Adventures!</h1>
+                <p class="text-xs text-slate-500 font-semibold flex items-center gap-1">
+                    <span>Fun Interactive Slides for First Graders</span>
+                    <span id="speech-running-dot" class="hidden"><span class="voice-active-indicator"></span> Talking...</span>
+                </p>
+            </div>
+        </div>
+
+        <!-- Dynamic Speech Control Deck -->
+        <div class="flex flex-wrap items-center gap-3 bg-slate-100 p-2 rounded-xl border border-slate-200">
+            <!-- TTS Playback Buttons -->
+            <div class="flex items-center gap-1.5">
+                <button id="btn-read-aloud" onclick="readActiveSlide()" class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-lg px-3 py-2 font-bold text-xs flex items-center gap-1.5 transition-all shadow" title="Read this slide">
+                    <i class="fa-solid fa-volume-high text-sm"></i>
+                    <span>Read Slide</span>
+                </button>
+                <button id="btn-stop-speech" onclick="stopSpeech()" class="bg-slate-200 hover:bg-slate-300 active:scale-95 text-slate-700 rounded-lg px-2.5 py-2 font-semibold text-xs transition-all" title="Stop Speaking">
+                    <i class="fa-solid fa-stop"></i>
+                </button>
+            </div>
+
+            <!-- Volume Slider Control -->
+            <div class="flex items-center gap-2 border-l pl-3 border-slate-300">
+                <i class="fa-solid fa-volume-low text-slate-500 text-xs"></i>
+                <input type="range" id="speech-volume" min="0" max="1" step="0.1" value="0.8" oninput="updateVolume(this.value)" class="w-16 h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600" title="Narrator Volume">
+                <span id="volume-lbl" class="text-[11px] font-bold text-slate-600 w-7 text-right">80%</span>
+            </div>
+
+            <!-- Speech Speed Control -->
+            <div class="flex items-center gap-2 border-l pl-3 border-slate-300">
+                <span class="text-[10px] uppercase font-extrabold text-slate-400">Speed</span>
+                <input type="range" id="speech-rate" min="0.6" max="1.4" step="0.1" value="0.9" oninput="updateSpeechRate(this.value)" class="w-14 h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600" title="Narrator Speed">
+                <span id="rate-lbl" class="text-[11px] font-bold text-slate-600 w-7 text-right">0.9x</span>
+            </div>
+
+            <!-- Auto Play Speech Slide Change Check -->
+            <label class="relative inline-flex items-center cursor-pointer select-none border-l pl-3 border-slate-300">
+                <input type="checkbox" id="chk-autoplay-speech" class="sr-only peer" checked>
+                <div class="w-8 h-4.5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3.5 after:width-3.5 after:transition-all peer-checked:bg-emerald-500"></div>
+                <span class="ms-2 text-[10px] font-extrabold text-slate-500 uppercase tracking-wide">Auto-Read</span>
+            </label>
+        </div>
+    </header>
+
+    <!-- Main Active Workspace Card Area -->
+    <main class="slide-deck-container mb-3">
+        <!-- Canvas Layer for Confetti Particle Generation -->
+        <canvas id="confetti-canvas"></canvas>
+
+        <!-- Visual Success Celebration Splash Overlays -->
+        <div id="celebration-overlay" class="absolute inset-0 bg-white/95 backdrop-blur-md rounded-[28px] z-[90] flex-col justify-center items-center gap-3 hidden">
+            <div class="animate-bounce text-8xl">🏆</div>
+            <h2 class="text-4xl font-extrabold text-amber-500" style="font-family: 'Comfortaa';">Spectacular!</h2>
+            <p class="text-xl text-slate-600 font-bold">You completed the puzzle perfectly!</p>
+            <span class="text-sm text-blue-500 font-semibold animate-pulse">Moving to next slide...</span>
+        </div>
+
+        <!-- SLIDE 1: INTRO TITLE COVER -->
+        <div class="slide-container active" id="slide1" data-slide-type="info">
+            <div class="flex flex-col items-center justify-center h-full text-center py-4">
+                <span class="bg-amber-100 text-amber-800 text-xs px-4 py-1.5 rounded-full font-bold uppercase tracking-widest mb-2 shadow-sm">
+                    First Grade Adventures
+                </span>
+                <h1 class="text-5xl md:text-6xl font-extrabold text-blue-950 mb-3" style="font-family: 'Comfortaa';">
+                    Let's Play with <span class="text-blue-600">Letters!</span>
+                </h1>
+                <div class="w-32 h-2 bg-gradient-to-r from-amber-400 to-rose-400 rounded-full mb-4 animate-pulse"></div>
+                
+                <p class="text-lg md:text-xl text-slate-600 max-w-xl font-medium mb-6">
+                    A special interactive slide playground! Join us to match words, solve alphabet trains, sort consonants, and find capital/small letter partners.
+                </p>
+
+                <div class="flex gap-4 items-center mb-2">
+                    <div class="w-14 h-14 bg-amber-100 text-amber-600 text-2xl font-bold rounded-2xl flex items-center justify-center shadow-md animate-bounce">A</div>
+                    <div class="w-14 h-14 bg-rose-100 text-rose-600 text-2xl font-bold rounded-2xl flex items-center justify-center shadow-md animate-bounce [animation-delay:0.2s]">B</div>
+                    <div class="w-14 h-14 bg-emerald-100 text-emerald-600 text-2xl font-bold rounded-2xl flex items-center justify-center shadow-md animate-bounce [animation-delay:0.4s]">C</div>
+                </div>
+                <p class="text-xs text-slate-400 italic font-semibold">Click the green "Next" button below to start!</p>
+            </div>
+        </div>
+
+        <!-- SLIDE 2: ACTIVITY 1 INSTRUCTIONS -->
+        <div class="slide-container" id="slide2" data-slide-type="instruction">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-4">
+                <span class="bg-amber-100 text-amber-800 text-xs px-3 py-1 rounded-full font-bold">Activity 1: Learn</span>
+                <h2 class="text-2xl font-bold text-slate-800" style="font-family: 'Comfortaa';">The First Sound Match</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center h-full pb-6">
+                <div class="flex flex-col gap-3">
+                    <h3 class="text-xl font-bold text-blue-900">How to Play:</h3>
+                    <ul class="flex flex-col gap-2.5">
+                        <li class="flex items-start gap-2.5">
+                            <span class="bg-blue-600 text-white font-bold w-6 h-6 rounded-full flex items-center justify-center text-xs flex-shrink-0 mt-0.5">1</span>
+                            <span class="text-base text-slate-600">Look closely at the pictures at the bottom of the workspace screen.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <span class="bg-blue-600 text-white font-bold w-6 h-6 rounded-full flex items-center justify-center text-xs flex-shrink-0 mt-0.5">2</span>
+                            <span class="text-base text-slate-600">Say each word out loud to hear its <strong>starting sound</strong>!</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <span class="bg-blue-600 text-white font-bold w-6 h-6 rounded-full flex items-center justify-center text-xs flex-shrink-0 mt-0.5">3</span>
+                            <span class="text-base text-slate-600">Drag them (or Tap them, then tap a box) to place them inside the letter that matches!</span>
+                        </li>
+                    </ul>
+
+                    <div class="bg-blue-50 border-l-4 border-blue-500 p-3 rounded-r-xl mt-1">
+                        <p class="text-xs text-slate-600 font-medium">
+                            <strong>Friendly Model:</strong> "Apple" starts with <strong>A</strong>! Drag an apple to the pocket with <strong>A</strong>.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 border-4 border-dashed border-slate-200 rounded-3xl p-4 flex flex-col justify-center items-center h-52">
+                    <div class="text-6xl mb-2 animate-bounce">🍎</div>
+                    <span class="text-xs text-slate-400 font-extrabold tracking-widest uppercase">A is for Apple</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 3: ACTIVITY 1 WORKSPACE -->
+        <div class="slide-container" id="slide3" data-slide-type="task" data-task-id="sound-match">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
+                <span class="bg-rose-100 text-rose-700 text-xs px-3 py-1 rounded-full font-bold flex items-center gap-1.5 animate-pulse">
+                    <i class="fa-solid fa-gamepad"></i> Game Mode!
+                </span>
+                <h2 class="text-xl font-bold text-slate-800">Match Picture Sounds to Letters!</h2>
+                <button onclick="resetTask('sound-match')" class="text-xs font-bold text-slate-400 hover:text-rose-500 transition-colors">
+                    <i class="fa-solid fa-rotate-right mr-1"></i>Reset Workspace
+                </button>
+            </div>
+
+            <p class="text-xs text-slate-500 mb-2 font-medium">👉 Tap any item, then tap the correct target box. Or simply drag them!</p>
+
+            <!-- 3 Target Drop Boxes -->
+            <div class="grid grid-cols-3 gap-4 mb-4 mt-1">
+                <div class="drop-zone bg-blue-50/70 border-3 border-dashed border-blue-200 hover:border-blue-500 rounded-2xl p-3 flex flex-col items-center justify-center min-h-[110px]" data-target="B">
+                    <span class="text-4xl font-extrabold text-blue-600 mb-0.5">B</span>
+                    <span class="text-[10px] text-slate-400 tracking-wide uppercase font-bold">Sound /b/</span>
+                    <div class="target-dock flex gap-2 flex-wrap justify-center mt-2 min-h-[40px] w-full items-center"></div>
+                </div>
+                <div class="drop-zone bg-purple-50/70 border-3 border-dashed border-purple-200 hover:border-purple-500 rounded-2xl p-3 flex flex-col items-center justify-center min-h-[110px]" data-target="C">
+                    <span class="text-4xl font-extrabold text-purple-600 mb-0.5">C</span>
+                    <span class="text-[10px] text-slate-400 tracking-wide uppercase font-bold">Sound /c/</span>
+                    <div class="target-dock flex gap-2 flex-wrap justify-center mt-2 min-h-[40px] w-full items-center"></div>
+                </div>
+                <div class="drop-zone bg-emerald-50/70 border-3 border-dashed border-emerald-200 hover:border-emerald-500 rounded-2xl p-3 flex flex-col items-center justify-center min-h-[110px]" data-target="D">
+                    <span class="text-4xl font-extrabold text-emerald-600 mb-0.5">D</span>
+                    <span class="text-[10px] text-slate-400 tracking-wide uppercase font-bold">Sound /d/</span>
+                    <div class="target-dock flex gap-2 flex-wrap justify-center mt-2 min-h-[40px] w-full items-center"></div>
+                </div>
+            </div>
+
+            <!-- Draggable Item Deck -->
+            <div class="flex justify-center items-center gap-8 py-3 bg-slate-100/80 rounded-2xl border border-slate-200 relative">
+                <div class="draggable-item bg-white border-2 border-slate-200 hover:border-blue-400 p-2.5 rounded-xl text-center w-24 shadow-sm flex flex-col items-center" 
+                     draggable="true" data-source="D" data-id="act1-dog">
+                    <span class="text-4xl mb-0.5 select-none pointer-events-none">🐶</span>
+                    <span class="text-[11px] font-bold text-slate-500 select-none pointer-events-none">Puppy</span>
+                </div>
+                <div class="draggable-item bg-white border-2 border-slate-200 hover:border-blue-400 p-2.5 rounded-xl text-center w-24 shadow-sm flex flex-col items-center" 
+                     draggable="true" data-source="B" data-id="act1-balloon">
+                    <span class="text-4xl mb-0.5 select-none pointer-events-none">🎈</span>
+                    <span class="text-[11px] font-bold text-slate-500 select-none pointer-events-none">Balloon</span>
+                </div>
+                <div class="draggable-item bg-white border-2 border-slate-200 hover:border-blue-400 p-2.5 rounded-xl text-center w-24 shadow-sm flex flex-col items-center" 
+                     draggable="true" data-source="C" data-id="act1-cat">
+                    <span class="text-4xl mb-0.5 select-none pointer-events-none">🐱</span>
+                    <span class="text-[11px] font-bold text-slate-500 select-none pointer-events-none">Kitten</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 4: ACTIVITY 2 INSTRUCTIONS -->
+        <div class="slide-container" id="slide4" data-slide-type="instruction">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-4">
+                <span class="bg-amber-100 text-amber-800 text-xs px-3 py-1 rounded-full font-bold">Activity 2: Learn</span>
+                <h2 class="text-2xl font-bold text-slate-800" style="font-family: 'Comfortaa';">The Letter Train Puzzle</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center h-full pb-6">
+                <div class="flex flex-col gap-3">
+                    <h3 class="text-xl font-bold text-blue-900">Alphabet Train Order:</h3>
+                    <p class="text-base text-slate-600 leading-relaxed">
+                        The train is chugging down the tracks, carrying sequential alphabet blocks! But wait... some blocks are missing. We need to say our ABC sequence to find which letter comes next!
+                    </p>
+                    <div class="bg-amber-50 border-l-4 border-amber-400 p-3 rounded-r-xl mt-1">
+                        <p class="text-xs text-slate-600 italic">
+                            "Say: E... F... what comes next? Yes, G!"
+                        </p>
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 border-2 border-slate-200 rounded-3xl p-4 flex flex-col justify-center items-center h-48 shadow-inner">
+                    <div class="flex gap-2.5 items-center">
+                        <div class="w-12 h-12 bg-pink-500 text-white rounded-lg flex items-center justify-center font-bold text-xl shadow">A</div>
+                        <div class="w-12 h-12 bg-amber-500 text-white rounded-lg flex items-center justify-center font-bold text-xl shadow">B</div>
+                        <div class="w-12 h-12 bg-emerald-400 text-slate-800 rounded-lg flex items-center justify-center font-bold text-xl border-4 border-slate-800 animate-pulse shadow">C</div>
+                    </div>
+                    <span class="text-[10px] text-slate-400 mt-4 font-bold uppercase tracking-widest">Keep the Train Moving!</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 5: ACTIVITY 2 WORKSPACE -->
+        <div class="slide-container" id="slide5" data-slide-type="task" data-task-id="train-puzzle">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-4">
+                <span class="bg-rose-100 text-rose-700 text-xs px-3 py-1 rounded-full font-bold flex items-center gap-1.5 animate-pulse">
+                    <i class="fa-solid fa-gamepad"></i> Game Mode!
+                </span>
+                <h2 class="text-xl font-bold text-slate-800">Identify the Missing Letter!</h2>
+                <button onclick="resetTask('train-puzzle')" class="text-xs font-bold text-slate-400 hover:text-rose-500 transition-colors">
+                    <i class="fa-solid fa-rotate-right mr-1"></i>Reset Workspace
+                </button>
+            </div>
+
+            <div class="flex flex-col items-center justify-center h-full pb-4">
+                
+                <!-- Train Sequence UI -->
+                <div class="flex items-center gap-2 mb-6 bg-amber-50/50 p-4 md:p-6 rounded-3xl border-2 border-dashed border-amber-200">
+                    <div class="text-5xl mr-1">🚂</div>
+                    
+                    <!-- Car E -->
+                    <div class="w-16 h-16 bg-blue-500 text-white rounded-xl flex flex-col items-center justify-center font-bold text-2xl shadow relative">
+                        <span>E</span>
+                        <div class="absolute -bottom-1.5 w-3.5 h-3.5 bg-slate-800 rounded-full left-2"></div>
+                        <div class="absolute -bottom-1.5 w-3.5 h-3.5 bg-slate-800 rounded-full right-2"></div>
+                    </div>
+                    
+                    <!-- Car F -->
+                    <div class="w-16 h-16 bg-blue-500 text-white rounded-xl flex flex-col items-center justify-center font-bold text-2xl shadow relative">
+                        <span>F</span>
+                        <div class="absolute -bottom-1.5 w-3.5 h-3.5 bg-slate-800 rounded-full left-2"></div>
+                        <div class="absolute -bottom-1.5 w-3.5 h-3.5 bg-slate-800 rounded-full right-2"></div>
+                    </div>
+
+                    <!-- Interactive "?" Missing Block -->
+                    <div id="train-target-car" class="w-16 h-16 bg-white border-4 border-dashed border-amber-500 text-amber-500 rounded-xl flex flex-col items-center justify-center font-bold text-2xl shadow-inner relative animate-pulse">
+                        <span id="train-current-val">?</span>
+                        <div class="absolute -bottom-1.5 w-3.5 h-3.5 bg-slate-800 rounded-full left-2"></div>
+                        <div class="absolute -bottom-1.5 w-3.5 h-3.5 bg-slate-800 rounded-full right-2"></div>
+                    </div>
+
+                    <!-- Car H -->
+                    <div class="w-16 h-16 bg-blue-500 text-white rounded-xl flex flex-col items-center justify-center font-bold text-2xl shadow relative">
+                        <span>H</span>
+                        <div class="absolute -bottom-1.5 w-3.5 h-3.5 bg-slate-800 rounded-full left-2"></div>
+                        <div class="absolute -bottom-1.5 w-3.5 h-3.5 bg-slate-800 rounded-full right-2"></div>
+                    </div>
+                </div>
+
+                <!-- Input keyboard choice panel -->
+                <div id="train-keyboard-area" class="flex flex-col items-center gap-2">
+                    <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Pick the Correct Alphabet Key:</p>
+                    <div class="flex gap-4">
+                        <button onclick="selectTrainLetter('J', event)" class="keyboard-btn bg-white hover:bg-rose-50 border-2 border-slate-200 px-5 py-3 rounded-xl font-bold text-xl shadow-sm transition-all text-slate-700 w-16">J</button>
+                        <button onclick="selectTrainLetter('G', event)" class="keyboard-btn bg-white hover:bg-emerald-50 border-2 border-slate-200 px-5 py-3 rounded-xl font-bold text-xl shadow-sm transition-all text-slate-700 w-16">G</button>
+                        <button onclick="selectTrainLetter('I', event)" class="keyboard-btn bg-white hover:bg-rose-50 border-2 border-slate-200 px-5 py-3 rounded-xl font-bold text-xl shadow-sm transition-all text-slate-700 w-16">I</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 6: ACTIVITY 3 INSTRUCTIONS -->
+        <div class="slide-container" id="slide6" data-slide-type="instruction">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-4">
+                <span class="bg-amber-100 text-amber-800 text-xs px-3 py-1 rounded-full font-bold">Activity 3: Learn</span>
+                <h2 class="text-2xl font-bold text-slate-800" style="font-family: 'Comfortaa';">Vowels vs Consonants</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center h-full pb-6">
+                <div class="flex flex-col gap-3">
+                    <h3 class="text-xl font-bold text-blue-900">Two Special Letter Groups:</h3>
+                    
+                    <div class="flex flex-col gap-2">
+                        <div class="bg-blue-50 border-l-4 border-blue-400 p-2 rounded-r-xl">
+                            <span class="font-bold text-blue-800">🔵 Vowels:</span>
+                            <span class="text-xs text-slate-600 ml-1">A, E, I, O, U. They are the singing letters!</span>
+                        </div>
+                        <div class="bg-orange-50 border-l-4 border-orange-400 p-2 rounded-r-xl">
+                            <span class="font-bold text-orange-800">🟠 Consonants:</span>
+                            <span class="text-xs text-slate-600 ml-1">B, C, D, F, G, T... All the other letter friends!</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 border-2 border-slate-150 rounded-3xl p-4 flex justify-around items-center h-48">
+                    <div class="text-center">
+                        <span class="text-4xl">🔵</span>
+                        <p class="font-bold text-blue-600 text-xs mt-1">Vowels</p>
+                        <p class="text-[11px] text-slate-400 font-bold mt-0.5">A E I O U</p>
+                    </div>
+                    <div class="text-center">
+                        <span class="text-4xl">🟠</span>
+                        <p class="font-bold text-orange-600 text-xs mt-1">Consonants</p>
+                        <p class="text-[11px] text-slate-400 font-bold mt-0.5">G, T, K, M, etc.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 7: ACTIVITY 3 WORKSPACE -->
+        <div class="slide-container" id="slide7" data-slide-type="task" data-task-id="vowel-consonant-sort">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
+                <span class="bg-rose-100 text-rose-700 text-xs px-3 py-1 rounded-full font-bold flex items-center gap-1.5 animate-pulse">
+                    <i class="fa-solid fa-gamepad"></i> Game Mode!
+                </span>
+                <h2 class="text-xl font-bold text-slate-800">Sort the Letter Blocks</h2>
+                <button onclick="resetTask('vowel-consonant-sort')" class="text-xs font-bold text-slate-400 hover:text-rose-500 transition-colors">
+                    <i class="fa-solid fa-rotate-right mr-1"></i>Reset Workspace
+                </button>
+            </div>
+
+            <!-- Draggable Letters Deck -->
+            <div class="flex justify-center items-center gap-3 py-2 bg-slate-100/80 rounded-xl mb-3 border border-slate-200">
+                <div class="draggable-item bg-white border-2 border-slate-200 hover:border-amber-400 font-bold text-xl w-11 h-11 rounded-lg shadow-sm flex items-center justify-center text-blue-600" 
+                     draggable="true" data-source="vowel" id="drag-vow-a">A</div>
+                <div class="draggable-item bg-white border-2 border-slate-200 hover:border-amber-400 font-bold text-xl w-11 h-11 rounded-lg shadow-sm flex items-center justify-center text-slate-700" 
+                     draggable="true" data-source="consonant" id="drag-con-g">G</div>
+                <div class="draggable-item bg-white border-2 border-slate-200 hover:border-amber-400 font-bold text-xl w-11 h-11 rounded-lg shadow-sm flex items-center justify-center text-blue-600" 
+                     draggable="true" data-source="vowel" id="drag-vow-e">E</div>
+                <div class="draggable-item bg-white border-2 border-slate-200 hover:border-amber-400 font-bold text-xl w-11 h-11 rounded-lg shadow-sm flex items-center justify-center text-slate-700" 
+                     draggable="true" data-source="consonant" id="drag-con-t">T</div>
+                <div class="draggable-item bg-white border-2 border-slate-200 hover:border-amber-400 font-bold text-xl w-11 h-11 rounded-lg shadow-sm flex items-center justify-center text-blue-600" 
+                     draggable="true" data-source="vowel" id="drag-vow-o">O</div>
+            </div>
+
+            <!-- Target sorting bins -->
+            <div class="grid grid-cols-2 gap-4 h-[160px]">
+                <div class="drop-zone bg-blue-50/70 border-3 border-dashed border-blue-200 hover:border-blue-500 rounded-2xl p-2.5 flex flex-col items-center" data-target="vowel">
+                    <div class="flex items-center gap-1.5 mb-1.5">
+                        <span class="text-xl">🔵</span>
+                        <h3 class="font-bold text-blue-800 text-sm">Vowels Only</h3>
+                    </div>
+                    <div class="target-dock flex gap-2 flex-wrap justify-center items-center h-full w-full min-h-[70px]"></div>
+                </div>
+
+                <div class="drop-zone bg-orange-50/70 border-3 border-dashed border-orange-200 hover:border-orange-500 rounded-2xl p-2.5 flex flex-col items-center" data-target="consonant">
+                    <div class="flex items-center gap-1.5 mb-1.5">
+                        <span class="text-xl">🟠</span>
+                        <h3 class="font-bold text-orange-800 text-sm">Consonants Only</h3>
+                    </div>
+                    <div class="target-dock flex gap-2 flex-wrap justify-center items-center h-full w-full min-h-[70px]"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 8: ACTIVITY 4 INSTRUCTIONS -->
+        <div class="slide-container" id="slide8" data-slide-type="instruction">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-4">
+                <span class="bg-amber-100 text-amber-800 text-xs px-3 py-1 rounded-full font-bold">Activity 4: Learn</span>
+                <h2 class="text-2xl font-bold text-slate-800" style="font-family: 'Comfortaa';">Big & Small Match</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center h-full pb-6">
+                <div class="bg-slate-50 border-2 border-slate-150 rounded-3xl p-4 flex flex-col justify-center items-center h-48 shadow-inner">
+                    <div class="flex gap-4 items-center">
+                        <div class="w-14 h-14 bg-rose-500 text-white rounded-xl flex items-center justify-center font-bold text-2xl shadow">A</div>
+                        <i class="fa-solid fa-arrows-left-right text-slate-400 text-lg animate-pulse"></i>
+                        <div class="w-12 h-12 bg-amber-400 text-slate-800 rounded-full flex items-center justify-center font-bold text-xl shadow">a</div>
+                    </div>
+                    <span class="text-[10px] text-slate-400 mt-4 font-bold uppercase tracking-widest">Uppercase & Lowercase Partners!</span>
+                </div>
+
+                <div class="flex flex-col gap-3">
+                    <h3 class="text-xl font-bold text-blue-900">Find the Pairs!</h3>
+                    <p class="text-base text-slate-600 leading-relaxed">
+                        Every big letter (Uppercase) is matched with its small partner (Lowercase). Help these scrambled letter teams find each other!
+                    </p>
+                    <div class="bg-emerald-50 border-l-4 border-emerald-400 p-3 rounded-r-xl mt-1">
+                        <p class="text-xs text-slate-600 font-medium">
+                            <strong>How to Play:</strong> Match small letter <strong>m</strong> with big letter <strong>M</strong>!
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 9: ACTIVITY 4 WORKSPACE -->
+        <div class="slide-container" id="slide9" data-slide-type="task" data-task-id="case-connection">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
+                <span class="bg-rose-100 text-rose-700 text-xs px-3 py-1 rounded-full font-bold flex items-center gap-1.5 animate-pulse">
+                    <i class="fa-solid fa-gamepad"></i> Game Mode!
+                </span>
+                <h2 class="text-xl font-bold text-slate-800">Case Connection Challenge</h2>
+                <button onclick="resetTask('case-connection')" class="text-xs font-bold text-slate-400 hover:text-rose-500 transition-colors">
+                    <i class="fa-solid fa-rotate-right mr-1"></i>Reset Workspace
+                </button>
+            </div>
+
+            <!-- Target Capital letter boxes -->
+            <div class="grid grid-cols-4 gap-3 mt-1 mb-3">
+                <div class="drop-zone bg-purple-50/70 border-2 border-dashed border-purple-200 hover:border-purple-500 rounded-2xl p-2.5 flex flex-col items-center justify-center min-h-[90px]" data-target="M">
+                    <span class="text-3xl font-extrabold text-purple-700">M</span>
+                    <span class="text-[9px] text-slate-400">Match lowercase</span>
+                    <div class="target-dock mt-1 min-h-[30px] flex items-center justify-center"></div>
+                </div>
+                <div class="drop-zone bg-rose-50/70 border-2 border-dashed border-rose-200 hover:border-rose-500 rounded-2xl p-2.5 flex flex-col items-center justify-center min-h-[90px]" data-target="R">
+                    <span class="text-3xl font-extrabold text-rose-700">R</span>
+                    <span class="text-[9px] text-slate-400">Match lowercase</span>
+                    <div class="target-dock mt-1 min-h-[30px] flex items-center justify-center"></div>
+                </div>
+                <div class="drop-zone bg-amber-50/70 border-2 border-dashed border-amber-200 hover:border-amber-500 rounded-2xl p-2.5 flex flex-col items-center justify-center min-h-[90px]" data-target="T">
+                    <span class="text-3xl font-extrabold text-amber-700">T</span>
+                    <span class="text-[9px] text-slate-400">Match lowercase</span>
+                    <div class="target-dock mt-1 min-h-[30px] flex items-center justify-center"></div>
+                </div>
+                <div class="drop-zone bg-emerald-50/70 border-2 border-dashed border-emerald-200 hover:border-emerald-500 rounded-2xl p-2.5 flex flex-col items-center justify-center min-h-[90px]" data-target="Q">
+                    <span class="text-3xl font-extrabold text-emerald-700">Q</span>
+                    <span class="text-[9px] text-slate-400">Match lowercase</span>
+                    <div class="target-dock mt-1 min-h-[30px] flex items-center justify-center"></div>
+                </div>
+            </div>
+
+            <!-- Lowercase Small letter choices -->
+            <div class="flex justify-center items-center gap-4 py-2 bg-slate-100/80 rounded-2xl border border-slate-200">
+                <div class="draggable-item bg-white border-2 border-amber-300 font-bold text-xl w-11 h-11 rounded-full flex items-center justify-center text-amber-800 shadow-sm" 
+                     draggable="true" data-source="R" id="drag-case-r">r</div>
+                <div class="draggable-item bg-white border-2 border-emerald-300 font-bold text-xl w-11 h-11 rounded-full flex items-center justify-center text-emerald-800 shadow-sm" 
+                     draggable="true" data-source="Q" id="drag-case-q">q</div>
+                <div class="draggable-item bg-white border-2 border-purple-300 font-bold text-xl w-11 h-11 rounded-full flex items-center justify-center text-purple-800 shadow-sm" 
+                     draggable="true" data-source="M" id="drag-case-m">m</div>
+                <div class="draggable-item bg-white border-2 border-amber-300 font-bold text-xl w-11 h-11 rounded-full flex items-center justify-center text-amber-800 shadow-sm" 
+                     draggable="true" data-source="T" id="drag-case-t">t</div>
+            </div>
+        </div>
+
+        <!-- SLIDE 10: END CONGRATULATIONS CONCLUDING SCREEN -->
+        <div class="slide-container" id="slide10" data-slide-type="info">
+            <div class="flex flex-col items-center justify-center h-full text-center py-4">
+                <div class="text-7xl mb-4 animate-bounce">🎓✨🎉</div>
+                <h2 class="text-4xl md:text-5xl font-extrabold text-blue-950 mb-3 animate-pulse" style="font-family: 'Comfortaa';">
+                    Amazing Work!
+                </h2>
+                <p class="text-lg text-slate-600 max-w-lg mb-6">
+                    You completed every interactive alphabet activity! You are officially an Alphabet Adventure Champion!
+                </p>
+                <div class="flex gap-3">
+                    <button onclick="jumpToSlide(1)" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl shadow-lg transition-transform active:scale-95">
+                        <i class="fa-solid fa-house mr-1.5"></i> Play Again
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Bottom Navigation Slides Deck Bar -->
+    <footer class="w-full max-w-5xl mx-auto bg-white/95 backdrop-blur-md border border-slate-200 p-3 rounded-2xl shadow-md flex justify-between items-center">
+        <button onclick="prevSlide()" id="btn-prev" class="bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed font-bold text-slate-700 px-3 py-2 md:px-4 md:py-2.5 rounded-xl text-sm transition-all flex items-center gap-1.5">
+            <i class="fa-solid fa-arrow-left"></i> Back
+        </button>
+
+        <div class="flex items-center gap-2">
+            <span id="slide-num-indicator" class="text-xs md:text-sm font-bold text-slate-600 bg-slate-100 px-3 py-2 rounded-lg">Slide 1 / 10</span>
+            
+            <!-- Quick jumping selection tool -->
+            <select id="slide-selector" onchange="jumpToSlide(this.value)" class="bg-slate-50 border border-slate-200 text-xs font-bold text-slate-600 px-2 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300">
+                <option value="1">1: Start Screen</option>
+                <option value="2">2: Act 1 Learn</option>
+                <option value="3">3: Act 1 Game</option>
+                <option value="4">4: Act 2 Learn</option>
+                <option value="5">5: Act 2 Game</option>
+                <option value="6">6: Act 3 Learn</option>
+                <option value="7">7: Act 3 Game</option>
+                <option value="8">8: Act 4 Learn</option>
+                <option value="9">9: Act 4 Game</option>
+                <option value="10">10: Success Board</option>
+            </select>
+        </div>
+
+        <button onclick="nextSlide()" id="btn-next" class="bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-bold px-4 py-2 md:px-5 md:py-2.5 rounded-xl text-sm transition-all flex items-center gap-1.5 shadow">
+            <span>Next</span> <i class="fa-solid fa-arrow-right"></i>
+        </button>
+    </footer>
+
+    <!-- JAVASCRIPT GAME AND AUDIO ENGINES -->
+    <script>
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let currentSlideIndex = 1;
+        const totalSlides = 10;
+        let speechVolume = 0.8;
+        let speechRate = 0.9;
+        let currentUtterance = null;
+        let activeSelectedDraggable = null;
+
+        // Custom Kid-Friendly Synthesizer Sound Generator using Web Audio
+        function playProceduralSound(toneType) {
+            try {
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const osc = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                osc.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+
+                if (toneType === 'correct') {
+                    // Upward magical chime
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, audioCtx.currentTime); // A4
+                    gainNode.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                    osc.start();
+                    osc.frequency.setValueAtTime(554.37, audioCtx.currentTime + 0.1); // C#5
+                    osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.2); // E5
+                    osc.frequency.setValueAtTime(880.00, audioCtx.currentTime + 0.3); // A5
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.6);
+                    osc.stop(audioCtx.currentTime + 0.65);
+                } else if (toneType === 'incorrect') {
+                    // Buzz fall down sound
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+                    gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                    osc.start();
+                    osc.frequency.linearRampToValueAtTime(80, audioCtx.currentTime + 0.3);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+                    osc.stop(audioCtx.currentTime + 0.35);
+                } else if (toneType === 'pop') {
+                    // Bubble feedback
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                    gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                    osc.start();
+                    osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+                    osc.stop(audioCtx.currentTime + 0.12);
+                } else if (toneType === 'victory') {
+                    // Big energetic chords
+                    const rootFrequencies = [261.63, 329.63, 392.00, 523.25];
+                    rootFrequencies.forEach((f, i) => {
+                        const rootOsc = audioCtx.createOscillator();
+                        const rootGain = audioCtx.createGain();
+                        rootOsc.connect(rootGain);
+                        rootGain.connect(audioCtx.destination);
+                        rootOsc.type = 'sine';
+                        rootOsc.frequency.setValueAtTime(f, audioCtx.currentTime);
+                        rootGain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                        rootOsc.start();
+                        rootGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.2);
+                        rootOsc.stop(audioCtx.currentTime + 1.25);
+                    });
+                }
+            } catch (err) {
+                console.warn('System sound synth ignored due to audio permissions:', err);
+            }
+        }
+
+        function updateVolume(val) {
+            speechVolume = parseFloat(val);
+            document.getElementById('volume-lbl').innerText = Math.round(speechVolume * 100) + '%';
+            if (currentUtterance) {
+                window.speechSynthesis.cancel();
+                readActiveSlide();
+            }
+        }
+
+        function updateSpeechRate(val) {
+            speechRate = parseFloat(val);
+            document.getElementById('rate-lbl').innerText = speechRate.toFixed(1) + 'x';
+            if (currentUtterance) {
+                window.speechSynthesis.cancel();
+                readActiveSlide();
+            }
+        }
+
+        function stopSpeech() {
+            window.speechSynthesis.cancel();
+            document.getElementById('speech-running-dot').classList.add('hidden');
+            clearHighlights();
+        }
+
+        function clearHighlights() {
+            document.querySelectorAll('.speech-highlight').forEach(el => {
+                // Return structure safely
+                el.outerHTML = el.innerHTML;
+            });
+        }
+
+        function readActiveSlide() {
+            stopSpeech();
+
+            const activeSlide = document.querySelector('.slide-container.active');
+            if (!activeSlide) return;
+
+            // Collect all readable text sections sequentially
+            let readableElements = [];
+            const h1 = activeSlide.querySelector('h1');
+            const h2 = activeSlide.querySelector('h2');
+            const paragraphs = activeSlide.querySelectorAll('p, li, h3');
+
+            if (h1) readableElements.push(h1);
+            if (h2) readableElements.push(h2);
+            paragraphs.forEach(p => {
+                if (p.innerText.trim().length > 0) {
+                    readableElements.push(p);
+                }
+            });
+
+            if (readableElements.length === 0) return;
+
+            // Combine text
+            let fullCombinedText = readableElements.map(el => el.innerText).join(". ");
+            
+            // Build Utterance API
+            const utterance = new SpeechSynthesisUtterance(fullCombinedText);
+            utterance.volume = speechVolume;
+            utterance.rate = speechRate;
+
+            utterance.onstart = function() {
+                document.getElementById('speech-running-dot').classList.remove('hidden');
+                // Highlight active items
+                readableElements.forEach(el => {
+                    const originalText = el.innerHTML;
+                    el.innerHTML = `<span class="speech-highlight">${originalText}</span>`;
+                });
+            };
+
+            utterance.onend = function() {
+                document.getElementById('speech-running-dot').classList.add('hidden');
+                clearHighlights();
+            };
+
+            utterance.onerror = function() {
+                document.getElementById('speech-running-dot').classList.add('hidden');
+                clearHighlights();
+            };
+
+            currentUtterance = utterance;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // Active Slides Controller UI Changes
+        function updateSlideUI() {
+            document.querySelectorAll('.slide-container').forEach(el => {
+                el.classList.remove('active');
+            });
+
+            const targetSlide = document.getElementById(`slide${currentSlideIndex}`);
+            if (targetSlide) {
+                targetSlide.classList.add('active');
+            }
+
+            // Update UI widgets
+            document.getElementById('btn-prev').disabled = currentSlideIndex === 1;
+            document.getElementById('slide-num-indicator').innerText = `Slide ${currentSlideIndex} / ${totalSlides}`;
+            document.getElementById('slide-selector').value = currentSlideIndex;
+
+            // Autoplay toggle trigger
+            const isAutoReadOn = document.getElementById('chk-autoplay-speech').checked;
+            if (isAutoReadOn) {
+                setTimeout(() => {
+                    readActiveSlide();
+                }, 450);
+            } else {
+                stopSpeech();
+            }
+
+            // Clean state values on change
+            if (activeSelectedDraggable) {
+                activeSelectedDraggable.classList.remove('selected-for-drop');
+                activeSelectedDraggable = null;
+            }
+            document.querySelectorAll('.drop-zone').forEach(z => z.classList.remove('highlighted-target'));
+        }
+
+        function nextSlide() {
+            if (currentSlideIndex < totalSlides) {
+                playProceduralSound('pop');
+                currentSlideIndex++;
+                updateSlideUI();
+            }
+        }
+
+        function prevSlide() {
+            if (currentSlideIndex > 1) {
+                playProceduralSound('pop');
+                currentSlideIndex--;
+                updateSlideUI();
+            }
+        }
+
+        function jumpToSlide(index) {
+            playProceduralSound('pop');
+            currentSlideIndex = parseInt(index);
+            updateSlideUI();
+        }
+
+        // Drag/Drop and Multi-click Input Controllers
+        let desktopDraggedItem = null;
+
+        function initializeInteractiveEngines() {
+            const draggables = document.querySelectorAll('.draggable-item');
+            const dropZones = document.querySelectorAll('.drop-zone');
+
+            draggables.forEach(item => {
+                // standard Drag Drop Desktop support
+                item.addEventListener('dragstart', (e) => {
+                    desktopDraggedItem = item;
+                    e.dataTransfer.setData('text/plain', item.id || '');
+                    item.style.opacity = '0.5';
+                });
+
+                item.addEventListener('dragend', () => {
+                    item.style.opacity = '1';
+                    desktopDraggedItem = null;
+                });
+
+                // Tap-to-Select Fallback Mode (Crucial for easy iPad/Chromebook touch interface)
+                item.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    playProceduralSound('pop');
+                    
+                    if (activeSelectedDraggable === item) {
+                        // Deselect
+                        item.classList.remove('selected-for-drop');
+                        activeSelectedDraggable = null;
+                        dropZones.forEach(z => z.classList.remove('highlighted-target'));
+                    } else {
+                        // Reset previously selected items
+                        if (activeSelectedDraggable) {
+                            activeSelectedDraggable.classList.remove('selected-for-drop');
+                        }
+                        activeSelectedDraggable = item;
+                        item.classList.add('selected-for-drop');
+
+                        // Visually highlight correct target boxes for accessibility
+                        const correctSource = item.getAttribute('data-source');
+                        dropZones.forEach(z => {
+                            if (z.getAttribute('data-target') === correctSource) {
+                                z.classList.add('highlighted-target');
+                            } else {
+                                z.classList.remove('highlighted-target');
+                            }
+                        });
+                    }
+                });
+            });
+
+            // Handle landing targets drop zones
+            dropZones.forEach(zone => {
+                zone.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    zone.classList.add('hovered');
+                });
+
+                zone.addEventListener('dragleave', () => {
+                    zone.classList.remove('hovered');
+                });
+
+                zone.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    zone.classList.remove('hovered');
+                    const element = desktopDraggedItem;
+                    if (element) {
+                        tryEvaluateDrop(element, zone);
+                    }
+                });
+
+                // Tap Target drop action
+                zone.addEventListener('click', () => {
+                    if (activeSelectedDraggable) {
+                        tryEvaluateDrop(activeSelectedDraggable, zone);
+                    }
+                });
+            });
+
+            // If user clicks blank spaces, clean selection
+            document.addEventListener('click', () => {
+                if (activeSelectedDraggable) {
+                    activeSelectedDraggable.classList.remove('selected-for-drop');
+                    activeSelectedDraggable = null;
+                    dropZones.forEach(z => z.classList.remove('highlighted-target'));
+                }
+            });
+        }
+
+        // Evaluate drop correctness
+        function tryEvaluateDrop(element, zone) {
+            const requiredSource = element.getAttribute('data-source');
+            const targetVal = zone.getAttribute('data-target');
+
+            if (requiredSource === targetVal) {
+                // Success drop matching sound
+                playProceduralSound('correct');
+                const targetDock = zone.querySelector('.target-dock');
+                
+                // Block future draggability
+                element.setAttribute('draggable', 'false');
+                element.style.opacity = '1';
+                element.style.cursor = 'default';
+                element.classList.remove('selected-for-drop');
+                
+                // Clear selected tracker state
+                if (activeSelectedDraggable === element) {
+                    activeSelectedDraggable = null;
+                    document.querySelectorAll('.drop-zone').forEach(z => z.classList.remove('highlighted-target'));
+                }
+
+                targetDock.appendChild(element);
+                checkActivitySuccess(zone.closest('.slide-container').getAttribute('data-task-id'));
+            } else {
+                // Wrong Match Feedback
+                playProceduralSound('incorrect');
+                element.classList.add('animate-shake');
+                setTimeout(() => {
+                    element.classList.remove('animate-shake');
+                }, 450);
+            }
+        }
+
+        // Check if current page interactive game is completely correct
+        function checkActivitySuccess(taskId) {
+            if (taskId === 'sound-match') {
+                const totalItems = document.querySelectorAll('#slide3 .draggable-item');
+                const dockedCount = document.querySelectorAll('#slide3 .target-dock .draggable-item').length;
+                if (dockedCount === totalItems.length) {
+                    revealCelebrationSuccess();
+                }
+            } else if (taskId === 'vowel-consonant-sort') {
+                const totalItems = document.querySelectorAll('#slide7 .draggable-item');
+                const dockedCount = document.querySelectorAll('#slide7 .target-dock .draggable-item').length;
+                if (dockedCount === totalItems.length) {
+                    revealCelebrationSuccess();
+                }
+            } else if (taskId === 'case-connection') {
+                const totalItems = document.querySelectorAll('#slide9 .draggable-item');
+                const dockedCount = document.querySelectorAll('#slide9 .target-dock .draggable-item').length;
+                if (dockedCount === totalItems.length) {
+                    revealCelebrationSuccess();
+                }
+            }
+        }
+
+        let celebrationInterval = null;
+        function runParticleExplosion() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+
+            const particles = [];
+            const paletteColors = ['#fbbf24', '#34d399', '#60a5fa', '#f472b6', '#a78bfa'];
+
+            for (let i = 0; i < 70; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height - canvas.height,
+                    r: Math.random() * 6 + 5,
+                    d: Math.random() * canvas.height,
+                    color: paletteColors[Math.floor(Math.random() * paletteColors.length)],
+                    tilt: Math.random() * 10 - 5,
+                    tiltAngleIncremental: Math.random() * 0.07 + 0.03,
+                    tiltAngle: 0
+                });
+            }
+
+            function frameDraw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                particles.forEach((p, index) => {
+                    p.tiltAngle += p.tiltAngleIncremental;
+                    p.y += (Math.cos(p.d) + 3 + p.r / 2) / 2;
+                    p.x += Math.sin(p.tiltAngle);
+                    p.tilt = Math.sin(p.tiltAngle - index / 3) * 12;
+
+                    if (p.y > canvas.height) {
+                        p.y = -20;
+                        p.x = Math.random() * canvas.width;
+                    }
+
+                    ctx.beginPath();
+                    ctx.lineWidth = p.r;
+                    ctx.strokeStyle = p.color;
+                    ctx.moveTo(p.x + p.tilt + p.r / 2, p.y);
+                    ctx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r / 2);
+                    ctx.stroke();
+                });
+            }
+
+            celebrationInterval = setInterval(frameDraw, 24);
+        }
+
+        function stopParticleExplosion() {
+            clearInterval(celebrationInterval);
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function revealCelebrationSuccess() {
+            playProceduralSound('victory');
+            runParticleExplosion();
+            
+            const splash = document.getElementById('celebration-overlay');
+            splash.style.display = "flex";
+            
+            setTimeout(() => {
+                splash.style.display = "none";
+                stopParticleExplosion();
+                nextSlide();
+            }, 3200);
+        }
+
+        // Specific Selector keyboard method for Activity 2 Train Block
+        function selectTrainLetter(selectedChar, event) {
+            const displayBox = document.getElementById('train-current-val');
+            
+            if (selectedChar === 'G') {
+                playProceduralSound('correct');
+                displayBox.innerText = 'G';
+                document.getElementById('train-target-car').classList.remove('animate-pulse');
+                
+                // Colorize correct key item clicked
+                event.target.classList.add('bg-emerald-200', 'border-emerald-500', 'text-emerald-950');
+                
+                setTimeout(() => {
+                    revealCelebrationSuccess();
+                }, 400);
+            } else {
+                playProceduralSound('incorrect');
+                event.target.classList.add('animate-shake');
+                setTimeout(() => {
+                    event.target.classList.remove('animate-shake');
+                }, 400);
+            }
+        }
+
+        // Generic reset system on per task demands
+        function resetTask(taskId) {
+            playProceduralSound('pop');
+            if (taskId === 'sound-match') {
+                const parentBox = document.querySelector('#slide3 .flex.justify-center.items-center');
+                const itemsList = document.querySelectorAll('#slide3 .draggable-item');
+                itemsList.forEach(item => {
+                    item.setAttribute('draggable', 'true');
+                    item.style.cursor = 'grab';
+                    parentBox.appendChild(item);
+                });
+            } else if (taskId === 'train-puzzle') {
+                const label = document.getElementById('train-current-val');
+                label.innerText = '?';
+                document.getElementById('train-target-car').classList.add('animate-pulse');
+                document.querySelectorAll('.keyboard-btn').forEach(btn => {
+                    btn.classList.remove('bg-emerald-200', 'border-emerald-500', 'text-emerald-950');
+                });
+            } else if (taskId === 'vowel-consonant-sort') {
+                const parentBox = document.querySelector('#slide7 .flex.justify-center.items-center');
+                const itemsList = document.querySelectorAll('#slide7 .draggable-item');
+                itemsList.forEach(item => {
+                    item.setAttribute('draggable', 'true');
+                    item.style.cursor = 'grab';
+                    parentBox.appendChild(item);
+                });
+            } else if (taskId === 'case-connection') {
+                const parentBox = document.querySelector('#slide9 .flex.justify-center.items-center');
+                const itemsList = document.querySelectorAll('#slide9 .draggable-item');
+                itemsList.forEach(item => {
+                    item.setAttribute('draggable', 'true');
+                    item.style.cursor = 'grab';
+                    parentBox.appendChild(item);
+                });
+            }
+        }
+
+        // Initialize Window Actions
+        window.onload = function() {
+            initializeInteractiveEngines();
+            updateSlideUI();
+        };
+    </script>
+
+    <!-- Global configuration engine for dynamic custom extensions -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    borderWidth: {
+                        '3': '3px',
+                    },
+                }
+            }
+        }
+    </script>
+</body>
+</html>
+```
+eof
+
+*   **Slide Interaction**: Navigation controls at the footer allow slide navigation with immediate audio pop feedback.
+*   **Dual Mode Tap / Drag mechanics**: On touchscreens or desktop displays, students can either drag items, or just tap an item first and tap a container to dock it.
+*   **Sound Control Deck**: You can completely mute speech, set narrative volumes from `0%` to `100%`, and adjust reading speed with responsive visual highlighting tracking!
